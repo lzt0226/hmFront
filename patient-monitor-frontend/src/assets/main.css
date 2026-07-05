@@ -160,6 +160,21 @@ button:active {
 .nes-select {
   font-size: 0.875rem;
   padding: 0.5rem;
+  overflow: visible !important;
+  position: relative;
+  z-index: 1000;
+}
+
+.nes-select select {
+  overflow: visible !important;
+  max-height: none !important;
+  position: relative;
+  z-index: 1001;
+}
+
+.nes-select select option {
+  max-height: none !important;
+  overflow: visible !important;
 }
 
 @media screen and (max-width: 768px) {
@@ -297,4 +312,33 @@ button:active {
 /* 禁用默认的点击高亮 */
 * {
   -webkit-tap-highlight-color: transparent;
+}
+
+/* ECharts 图表容器特殊处理 */
+.chart-section {
+  overflow: visible !important;
+  position: static !important;
+  image-rendering: auto !important;
+  padding: 16px;
+  margin: 16px 0;
+  border: 4px solid #d3d3d3;
+  border-radius: 4px;
+  background: #ffffff;
+}
+
+#testChart {
+  position: relative !important;
+  z-index: 1 !important;
+  overflow: visible !important;
+}
+
+#testChart canvas {
+  display: block !important;
+  position: relative !important;
+  z-index: 2 !important;
+  width: 100% !important;
+  height: 100% !important;
+  image-rendering: auto !important;
+  -webkit-font-smoothing: auto !important;
+  overflow: visible !important;
 }

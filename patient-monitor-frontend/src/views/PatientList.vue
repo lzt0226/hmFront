@@ -30,7 +30,7 @@
       <div v-else-if="!loading && patients.length === 0" class="empty-section">
         <div class="nes-container is-centered empty-container">
           <div class="nes-balloon from-left">
-            <p>🎉 当前无异常病人</p>
+            <p> 当前无异常病人</p>
           </div>
         </div>
       </div>
@@ -39,7 +39,7 @@
       <div v-else class="patient-list">
         <div
           v-for="item in patients"
-          :key="item.patient.id"
+          :key="item.recordId"
           class="nes-container"
           :class="{
             'is-dark': item.patient.severity >= 4,
@@ -84,10 +84,20 @@
 
             <!-- 右侧：最近异常描述 -->
             <div class="patient-log" v-if="item.logs && item.logs.length > 0">
-              <div class="nes-balloon from-right log-balloon">
-                <p class="log-type">{{ item.logs[0].behaviorType }}</p>
-                <p class="log-desc">{{ item.logs[0].description }}</p>
-                <p class="nes-text is-disabled log-time">{{ formatTime(item.logs[0].recordTime) }}</p>
+              <div class="medical-alert-card">
+                <div class="alert-header">
+                  <span class="alert-icon">{{ getAlertIcon(item.patient.severity) }}</span>
+                  <span class="alert-type">{{ item.logs[0].behaviorType }}</span>
+                </div>
+                <div class="alert-body">
+                  <p class="alert-desc">{{ item.logs[0].description }}</p>
+                </div>
+                <div class="alert-footer">
+                  <span class="alert-time">{{ formatTime(item.logs[0].recordTime) }}</span>
+                  <span class="alert-badge" :class="getAlertBadgeClass(item.patient.severity)">
+                    {{ getAlertLevel(item.patient.severity) }}
+                  </span>
+                </div>
               </div>
             </div>
           </div>
@@ -149,11 +159,53 @@ export default {
       return 'is-success'
     }
 
-    // WebSocket 消息处理回调
+    const getAlertIcon = (severity) => {
+      if (severity >= 4) return '🔴'
+      if (severity >= 3) return '🟠'
+      if (severity >= 2) return '🟡'
+      return '🟢'
+    }
+
+    const getAlertLevel = (severity) => {
+      if (severity >= 4) return '危重'
+      if (severity >= 3) return '严重'
+      if (severity >= 2) return '中度'
+      return '轻度'
+    }
+
+    const getAlertBadgeClass = (severity) => {
+      if (severity >= 4) return 'badge-critical'
+      if (severity >= 3) return 'badge-severe'
+      if (severity >= 2) return 'badge-moderate'
+      return 'badge-mild'
+    }
+
+    // WebSocket 消息处理回调 - 堆叠显示新状态变化
     const handleMessage = (data) => {
       if (Array.isArray(data)) {
-        patients.value = data
-        console.log('WebSocket 更新异常病人列表，共', data.length, '人')
+        // 如果是首次加载或数据为空，直接使用返回的数据
+        if (patients.value.length === 0) {
+          patients.value = data.map(item => ({
+            ...item,
+            recordId: item.patient.id + '-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9)
+          }))
+        } else {
+          // 将新数据插入到列表顶部
+          const newRecords = data.map(item => ({
+            ...item,
+            recordId: item.patient.id + '-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9)
+          }))
+          patients.value = [...newRecords, ...patients.value]
+        }
+        console.log('WebSocket 更新异常病人列表，共', patients.value.length, '条记录')
+      } else if (data && data.patient) {
+        // 如果是单条记录推送，直接插入到顶部
+        const newRecord = {
+          ...data,
+          recordId: data.patient.id + '-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9)
+        }
+        patients.value.unshift(newRecord)
+        console.log('WebSocket 收到新状态变化，插入到顶部，当前共', patients.value.length, '条记录')
       }
     }
 
@@ -198,7 +250,10 @@ export default {
       fetchPatients,
       navigateToDetail,
       formatTime,
-      getProgressClass
+      getProgressClass,
+      getAlertIcon,
+      getAlertLevel,
+      getAlertBadgeClass
     }
   }
 }
@@ -277,26 +332,22 @@ export default {
   color: #b0b0b0; /* 提高灰色文本的亮度，确保可读性 */
 }
 
-/* 深色背景下的气泡样式优化 */
-.patient-list > .nes-container.is-dark .nes-balloon {
-  background: #fff;
-  color: #000;
+/* 深色背景下的医疗卡片样式优化 */
+.patient-list > .nes-container.is-dark .medical-alert-card {
   border-color: #fff;
-  box-shadow: 4px 4px 0px #000;
+  background: rgba(0, 0, 0, 0.3);
 }
 
-/* 深色背景下的气泡文本样式 */
-.patient-list > .nes-container.is-dark .log-type {
-  color: #333;
-  font-weight: bold;
+.patient-list > .nes-container.is-dark .alert-type {
+  color: #fff;
 }
 
-.patient-list > .nes-container.is-dark .log-desc {
-  color: #333;
+.patient-list > .nes-container.is-dark .alert-desc {
+  color: #ddd;
 }
 
-.patient-list > .nes-container.is-dark .log-time {
-  color: #666;
+.patient-list > .nes-container.is-dark .alert-time {
+  color: #bbb;
 }
 
 /* 深色背景下的徽章样式优化 */
@@ -386,8 +437,90 @@ export default {
   align-items: flex-start;
 }
 
-.log-balloon {
-  max-width: 100%;
+/* 医疗告警卡片样式 */
+.medical-alert-card {
+  width: 100%;
+  padding: 0.875rem;
+  border: 3px solid #000;
+  border-radius: 8px;
+  background: #f8f9fa;
+  box-shadow: 4px 4px 0px #000;
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.alert-header {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid #000;
+}
+
+.alert-icon {
+  font-size: 1.5rem;
+}
+
+.alert-type {
+  font-weight: bold;
+  color: #333;
+  font-size: 1.1rem;
+}
+
+.alert-body {
+  padding: 0.25rem 0;
+}
+
+.alert-desc {
+  color: #555;
+  font-size: 1rem;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.alert-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 0.5rem;
+  border-top: 2px dashed #000;
+}
+
+.alert-time {
+  font-size: 0.85rem;
+  color: #888;
+}
+
+.alert-badge {
+  font-size: 0.85rem;
+  padding: 3px 10px;
+  border-radius: 4px;
+  font-weight: bold;
+}
+
+.badge-critical {
+  background: #dc3545;
+  color: #fff;
+  border: 2px solid #000;
+}
+
+.badge-severe {
+  background: #fd7e14;
+  color: #fff;
+  border: 2px solid #000;
+}
+
+.badge-moderate {
+  background: #ffc107;
+  color: #333;
+  border: 2px solid #000;
+}
+
+.badge-mild {
+  background: #28a745;
+  color: #fff;
+  border: 2px solid #000;
 }
 
 /* 响应式：小屏幕上下堆叠 */
